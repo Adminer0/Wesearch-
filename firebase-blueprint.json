@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and workspace preferences for an authenticated SocialPulse user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "User email address (PII, owner-only read)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional avatar URL from Google Sign-In."
+        },
+        "welcomeEmailSent": {
+          "type": "boolean",
+          "description": "Tracks whether the one-time welcome email was attempted."
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether the user completed initial purpose onboarding."
+        },
+        "primaryPurpose": {
+          "type": "string",
+          "enum": ["content", "research"],
+          "description": "Primary goal chosen during onboarding."
+        },
+        "purposeBalance": {
+          "type": "number",
+          "description": "Default slider value from 0 (Content Creation) to 100 (Business Research)."
+        },
+        "brandContext": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional brand, niche, or market context used to steer analyses."
+        },
+        "defaultRecipientEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Default recipient address for emailing briefs."
+        },
+        "preferredProvider": {
+          "type": "string",
+          "enum": ["gemini", "openrouter"],
+          "description": "Preferred server-side AI provider (keys remain in server Secrets only)."
+        },
+        "openRouterModel": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Preferred OpenRouter model slug when OpenRouter is selected."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on initial profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on profile modification."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "welcomeEmailSent",
+        "onboardingCompleted",
+        "primaryPurpose",
+        "purposeBalance",
+        "brandContext",
+        "defaultRecipientEmail",
+        "preferredProvider",
+        "openRouterModel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedAnalysis": {
+      "title": "SavedAnalysis",
+      "description": "A saved website-to-content or business research brief owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID matching the parent user document ID."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 2048,
+          "pattern": "^https?://.+",
+          "description": "Normalized HTTP or HTTPS source URL."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Display title of the saved editorial or research brief."
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Formatted short date label shown in the library table."
+        },
+        "data": {
+          "type": "object",
+          "description": "Structured brief (summary, takeaways, carousel, caption, reelsScript, hashtags, optional researchBrief & purpose metadata)."
+        },
+        "extractionMeta": {
+          "type": "object",
+          "description": "Optional metadata about how the webpage and related links were extracted."
+        },
+        "durationMs": {
+          "type": "number",
+          "description": "Optional processing duration in milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set when saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated when edited."
+        }
+      },
+      "required": [
+        "ownerId",
+        "url",
+        "title",
+        "createdAtLabel",
+        "data",
+        "extractionMeta",
+        "durationMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GeminiAllowlistEntry": {
+      "title": "GeminiAllowlistEntry",
+      "description": "Allowlist record granting a verified email access to the default free Gemini 3.5 model.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Lowercase normalized email address granted or revoked free Gemini access."
+        },
+        "emailKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Encoded document ID derived from lowercase email."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether free Gemini 3.5 access is currently active for this email."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional admin label or context for this user."
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Admin email that created or last updated this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on modification."
+        }
+      },
+      "required": [
+        "email",
+        "emailKey",
+        "enabled",
+        "note",
+        "addedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminZohoConfig": {
+      "title": "AdminZohoConfig",
+      "description": "Admin-only Zoho CPaaS (ZeptoMail) sender details and credentials stored strictly for the workspace admin.",
+      "type": "object",
+      "properties": {
+        "apiKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Zoho CPaaS Send Mail Token (admin-only read and write)."
+        },
+        "fromEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Zoho sender email address."
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Sender display name shown on transactional emails."
+        },
+        "apiUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 300,
+          "pattern": "^https://.+",
+          "description": "Zoho CPaaS / ZeptoMail HTTPS API endpoint URL."
+        },
+        "transport": {
+          "type": "string",
+          "enum": ["smtp", "api"],
+          "description": "Delivery transport mode: SMTP or ZeptoMail HTTPS API."
+        },
+        "smtpHost": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "description": "SMTP server hostname (e.g. smtp.zeptomail.in)."
+        },
+        "smtpPort": {
+          "type": "number",
+          "description": "SMTP port (465 for SSL, 587 for TLS, or 2525)."
+        },
+        "smtpUser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254,
+          "description": "SMTP authentication username (e.g. emailapikey)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Admin email that last updated the configuration."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on initial creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on modification."
+        }
+      },
+      "required": [
+        "apiKey",
+        "fromEmail",
+        "fromName",
+        "apiUrl",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private authenticated user profiles and preferences (owner-only read and write)."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": {
+        "$ref": "#/entities/SavedAnalysis"
+      },
+      "description": "Per-user saved content and business research briefs synced across devices."
+    },
+    "/geminiAllowlist/{emailKey}": {
+      "schema": {
+        "$ref": "#/entities/GeminiAllowlistEntry"
+      },
+      "description": "Admin-managed allowlist controlling access to the default free Gemini 3.5 model (admin-only write/list, self-or-admin get)."
+    },
+    "/adminConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/AdminZohoConfig"
+      },
+      "description": "Admin-only configuration documents (strictly admin get/create/update/delete, no list)."
+    }
+  }
+}

@@ -1,0 +1,509 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function emailToDocId(email) {
+      return email.lower().replace('@', '_AT_').replace('\\.', '_DOT_').replace('\\+', '_PLUS_');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'mishiva2021@gmail.com';
+    }
+
+    function isValidHttpUrl(value, maxLen) {
+      return value is string && value.size() >= 8 && value.size() <= maxLen && value.matches('^https?://.+');
+    }
+
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(value, maxLen) {
+      return value is string && (value.size() == 0 || (value.size() <= maxLen && value.matches('^https?://.+')));
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'welcomeEmailSent',
+          'onboardingCompleted',
+          'primaryPurpose',
+          'purposeBalance',
+          'brandContext',
+          'defaultRecipientEmail',
+          'preferredProvider',
+          'openRouterModel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'welcomeEmailSent',
+          'onboardingCompleted',
+          'primaryPurpose',
+          'purposeBalance',
+          'brandContext',
+          'defaultRecipientEmail',
+          'preferredProvider',
+          'openRouterModel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidString(data.displayName, 0, 120)
+        && isValidString(data.email, 0, 254)
+        && isValidOptionalUrl(data.photoURL, 1000)
+        && data.welcomeEmailSent is bool
+        && data.onboardingCompleted is bool
+        && data.primaryPurpose in ['content', 'research']
+        && data.purposeBalance is number
+        && data.purposeBalance >= 0
+        && data.purposeBalance <= 100
+        && isValidString(data.brandContext, 0, 500)
+        && isValidString(data.defaultRecipientEmail, 0, 254)
+        && data.preferredProvider in ['gemini', 'openrouter']
+        && isValidString(data.openRouterModel, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCaption(caption) {
+      return caption is map
+        && caption.keys().hasAll(['hook', 'body', 'cta'])
+        && caption.keys().hasOnly(['hook', 'body', 'cta'])
+        && isValidString(caption.hook, 0, 1500)
+        && isValidString(caption.body, 0, 5000)
+        && isValidString(caption.cta, 0, 1500);
+    }
+
+    function isValidReelsScript(reels) {
+      return reels is map
+        && reels.keys().hasAll(['visuals', 'hook', 'script', 'audio'])
+        && reels.keys().hasOnly(['visuals', 'hook', 'script', 'audio'])
+        && isValidString(reels.visuals, 0, 4000)
+        && isValidString(reels.hook, 0, 1500)
+        && isValidString(reels.script, 0, 8000)
+        && isValidString(reels.audio, 0, 1500);
+    }
+
+    function isValidStringList(items, maxItems) {
+      return items is list
+        && items.size() <= maxItems
+        && (items.size() == 0 || (items[0] is string && items[0].size() <= 500));
+    }
+
+    function isValidCarouselList(items, maxItems) {
+      return items is list
+        && items.size() <= maxItems
+        && (
+          items.size() == 0
+          || (
+            items[0] is map
+            && items[0].keys().hasAll(['slideNumber', 'title', 'content'])
+            && items[0].keys().hasOnly(['slideNumber', 'title', 'content'])
+            && items[0].slideNumber is number
+            && isValidString(items[0].title, 0, 300)
+            && isValidString(items[0].content, 0, 2000)
+          )
+        );
+    }
+
+    function isValidResearchBrief(brief) {
+      return brief == null
+        || (
+          brief is map
+          && brief.keys().hasAll([
+            'executiveBrief',
+            'targetAudience',
+            'valueProposition',
+            'businessModel',
+            'competitiveAngles',
+            'opportunities',
+            'risks'
+          ])
+          && brief.keys().hasOnly([
+            'executiveBrief',
+            'targetAudience',
+            'valueProposition',
+            'businessModel',
+            'competitiveAngles',
+            'opportunities',
+            'risks'
+          ])
+          && isValidString(brief.executiveBrief, 0, 4000)
+          && isValidString(brief.targetAudience, 0, 2000)
+          && isValidString(brief.valueProposition, 0, 2000)
+          && isValidString(brief.businessModel, 0, 2000)
+          && isValidStringList(brief.competitiveAngles, 12)
+          && isValidStringList(brief.opportunities, 12)
+          && isValidStringList(brief.risks, 12)
+        );
+    }
+
+    function isValidRelatedPagesList(items) {
+      return items is list
+        && items.size() <= 10
+        && (
+          items.size() == 0
+          || (
+            items[0] is map
+            && items[0].keys().hasAll(['url', 'title', 'snippet'])
+            && items[0].keys().hasOnly(['url', 'title', 'snippet'])
+            && isValidHttpUrl(items[0].url, 2048)
+            && isValidString(items[0].title, 0, 300)
+            && isValidString(items[0].snippet, 0, 800)
+          )
+        );
+    }
+
+    function isValidAnalysisData(d) {
+      return d is map
+        && d.keys().hasAll([
+          'siteTitle',
+          'summary',
+          'keyTakeaways',
+          'instagramCarousel',
+          'instagramCaption',
+          'reelsScript',
+          'hashtags'
+        ])
+        && d.keys().hasOnly([
+          'siteTitle',
+          'summary',
+          'keyTakeaways',
+          'instagramCarousel',
+          'instagramCaption',
+          'reelsScript',
+          'hashtags',
+          'purposeMode',
+          'purposeBalance',
+          'researchBrief',
+          'providerUsed'
+        ])
+        && isValidString(d.siteTitle, 0, 240)
+        && isValidString(d.summary, 0, 8000)
+        && isValidStringList(d.keyTakeaways, 20)
+        && isValidCarouselList(d.instagramCarousel, 20)
+        && isValidCaption(d.instagramCaption)
+        && isValidReelsScript(d.reelsScript)
+        && isValidStringList(d.hashtags, 50)
+        && (!('purposeMode' in d.keys()) || d.purposeMode in ['content', 'balanced', 'research'])
+        && (!('purposeBalance' in d.keys()) || (d.purposeBalance is number && d.purposeBalance >= 0 && d.purposeBalance <= 100))
+        && (!('researchBrief' in d.keys()) || isValidResearchBrief(d.researchBrief))
+        && (!('providerUsed' in d.keys()) || isValidString(d.providerUsed, 0, 120));
+    }
+
+    function isValidExtractionMeta(meta) {
+      return meta == null
+        || (
+          meta is map
+          && meta.keys().hasAll(['method', 'httpStatus', 'metaTitle', 'metaDescription', 'contentLength', 'excerpt', 'note'])
+          && meta.keys().hasOnly(['method', 'httpStatus', 'metaTitle', 'metaDescription', 'contentLength', 'excerpt', 'note', 'relatedPages'])
+          && meta.method in ['direct', 'url_context']
+          && (meta.httpStatus == null || meta.httpStatus is number)
+          && (meta.metaTitle == null || isValidString(meta.metaTitle, 0, 500))
+          && (meta.metaDescription == null || isValidString(meta.metaDescription, 0, 1500))
+          && meta.contentLength is number
+          && meta.contentLength >= 0
+          && (meta.excerpt == null || isValidString(meta.excerpt, 0, 4000))
+          && isValidString(meta.note, 0, 500)
+          && (!('relatedPages' in meta.keys()) || isValidRelatedPagesList(meta.relatedPages))
+        );
+    }
+
+    function isValidAnalysis(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'url',
+          'title',
+          'createdAtLabel',
+          'data',
+          'extractionMeta',
+          'durationMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'url',
+          'title',
+          'createdAtLabel',
+          'data',
+          'extractionMeta',
+          'durationMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidHttpUrl(data.url, 2048)
+        && isValidString(data.title, 1, 240)
+        && isValidString(data.createdAtLabel, 1, 40)
+        && isValidAnalysisData(data.data)
+        && isValidExtractionMeta(data.extractionMeta)
+        && (data.durationMs == null || (data.durationMs is number && data.durationMs >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllowlistEntry(data, emailKey) {
+      return data.keys().hasAll([
+          'email',
+          'emailKey',
+          'enabled',
+          'note',
+          'addedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'emailKey',
+          'enabled',
+          'note',
+          'addedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidString(data.email, 3, 254)
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidId(data.emailKey)
+        && data.emailKey == emailKey
+        && data.emailKey == emailToDocId(data.email)
+        && data.enabled is bool
+        && isValidString(data.note, 0, 240)
+        && isValidString(data.addedBy, 3, 254)
+        && data.addedBy.lower() == request.auth.token.email.lower()
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Free Gemini 3.5 Model Allowlist (Admin Managed) ----
+    match /geminiAllowlist/{emailKey} {
+      allow get: if isValidId(emailKey)
+        && (
+          isAdmin()
+          || (
+            isVerifiedUser()
+            && 'email' in request.auth.token
+            && request.auth.token.email is string
+            && emailKey == emailToDocId(request.auth.token.email)
+          )
+        );
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(emailKey)
+        && isValidAllowlistEntry(incoming(), emailKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(emailKey)
+        && isValidAllowlistEntry(incoming(), emailKey)
+        && incoming().email == existing().email
+        && incoming().emailKey == existing().emailKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled',
+          'note',
+          'addedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(emailKey);
+    }
+
+    function isValidZohoConfig(data) {
+      return data.keys().hasAll([
+          'apiKey',
+          'fromEmail',
+          'fromName',
+          'apiUrl',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'apiKey',
+          'fromEmail',
+          'fromName',
+          'apiUrl',
+          'transport',
+          'smtpHost',
+          'smtpPort',
+          'smtpUser',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidString(data.apiKey, 1, 512)
+        && isValidString(data.fromEmail, 3, 254)
+        && data.fromEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidString(data.fromName, 1, 120)
+        && isValidString(data.apiUrl, 8, 300)
+        && data.apiUrl.matches('^https://.+')
+        && (!('transport' in data.keys()) || data.transport in ['smtp', 'api'])
+        && (!('smtpHost' in data.keys()) || (isValidString(data.smtpHost, 1, 253) && data.smtpHost.matches('^[a-zA-Z0-9.\\-]+$')))
+        && (!('smtpPort' in data.keys()) || (data.smtpPort is number && data.smtpPort in [465, 587, 2525]))
+        && (!('smtpUser' in data.keys()) || isValidString(data.smtpUser, 1, 254))
+        && isValidString(data.updatedBy, 3, 254)
+        && data.updatedBy.lower() == request.auth.token.email.lower()
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Admin-Only Integration Config (Zoho CPaaS Credentials & Sender) ----
+    match /adminConfig/{configId} {
+      allow get: if isAdmin() && configId == 'zoho';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && configId == 'zoho'
+        && isValidZohoConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && configId == 'zoho'
+        && isValidZohoConfig(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'apiKey',
+          'fromEmail',
+          'fromName',
+          'apiUrl',
+          'transport',
+          'smtpHost',
+          'smtpPort',
+          'smtpUser',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && configId == 'zoho';
+    }
+
+    // ---- Private User Profiles (PII Isolated to Owner) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'welcomeEmailSent',
+          'onboardingCompleted',
+          'primaryPurpose',
+          'purposeBalance',
+          'brandContext',
+          'defaultRecipientEmail',
+          'preferredProvider',
+          'openRouterModel',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // ---- User Saved Analyses (Master Gate + Owner Enforcer) ----
+      match /analyses/{analysisId} {
+        allow get: if isValidId(userId) && isValidId(analysisId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidAnalysis(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && isValidAnalysis(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'data',
+            'extractionMeta',
+            'durationMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Wesearch AI - Website Content & Research Agent",
+  "description": "AI agent that analyzes any website or newsletter URL and generates ready-to-use Instagram carousels, captions, reels scripts, and research briefs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
